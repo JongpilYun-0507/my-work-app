@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>연락처 정리</title>
+<meta name="description" content="연락처 파일의 번호 형식을 통일하고 중복을 안전하게 병합합니다. 모든 처리는 기기 안에서만 일어납니다.">
+<link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="연락처 정리">
+<meta name="theme-color" content="#2F5D8A">
+<style>
+  :root {
+    --bg: #F2F4F7; --card: #FFFFFF; --ink: #1B2530; --soft: #5B6877; --line: #DDE2E8;
+    --accent: #2F5D8A; --accent-ink: #FFFFFF; --ok: #1F7A4D; --warn: #A8631A; --warn-bg: #FBF1E3; --ok-bg: #E4F3EA;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171D; --card: #1B222B; --ink: #E8EDF3; --soft: #9AA7B6; --line: #2C3642;
+      --accent: #5B93C9; --accent-ink: #0B1218; --ok: #5FC48C; --warn: #E3A560; --warn-bg: #2B2216; --ok-bg: #16271E;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  .sub { color: var(--soft); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .lock { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  button, .btn {
+    display: block; width: 100%; border: 0; border-radius: 12px; padding: 15px 16px; font-size: 17px; font-weight: 600;
+    background: var(--accent); color: var(--accent-ink); text-align: center; cursor: pointer; font-family: inherit;
+  }
+  button.secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); margin-top: 10px; }
+  button:disabled { opacity: .5; }
+  input[type=file] { display: none; }
+  details { border-top: 1px solid var(--line); padding: 10px 0; }
+  details:first-of-type { border-top: 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  ol { margin: 8px 0 4px; padding-left: 20px; }
+  li { margin: 6px 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px 6px; text-align: center; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--soft); }
+  ul.list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+  ul.list li { margin: 4px 0; }
+  .hint { color: var(--soft); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>연락처 정리</h1>
+  <p class="sub">번호 형식을 통일하고, 같은 사람의 중복 연락처를 안전하게 합칩니다.</p>
+
+  <div class="lock">🔒 이 페이지는 연락처를 인터넷으로 보내지 않습니다. 파일은 이 기기 안에서만 처리됩니다.</div>
+
+  <section class="card">
+    <details open>
+      <summary>사용 순서 (아이폰만으로 진행)</summary>
+      <ol>
+        <li><b>백업</b>: 설정 &gt; [내 이름] &gt; iCloud &gt; iCloud 백업 &gt; <b>지금 백업</b></li>
+        <li><b>연락처를 iCloud에 모으기</b>: 설정 &gt; [내 이름] &gt; iCloud &gt; 모두 보기 &gt; 연락처 켜기 (병합 선택)</li>
+        <li><b>파일로 내보내기</b>: Safari에서 icloud.com 접속 &gt; 주소창 <b>aA &gt; 데스크톱 웹 사이트 요청</b> &gt; 연락처 &gt; 전체 선택 &gt; 왼쪽 아래 톱니바퀴 &gt; <b>vCard 내보내기</b> &gt; 파일 앱에 저장</li>
+        <li><b>아래 버튼으로 그 파일을 선택</b>해 정리 결과를 확인합니다.</li>
+        <li><b>정리된 파일 저장</b> 후, icloud.com 연락처에서 기존 연락처를 전체 선택해 삭제하고 정리된 파일을 <b>vCard 가져오기</b> 합니다.</li>
+      </ol>
+      <div class="warn">⚠️ 5번에서 기존 연락처를 지우기 전에 반드시 백업(1번)이 끝났는지, 정리된 파일의 개수가 맞는지 확인하세요.</div>
+    </details>
+  </section>
+
+  <section class="card">
+    <label for="file" class="btn" id="pick">연락처 파일(.vcf) 선택</label>
+    <input id="file" type="file" accept=".vcf,text/vcard,text/x-vcard,text/directory">
+    <p class="hint" id="status" style="margin:10px 0 0">아직 선택한 파일이 없습니다.</p>
+  </section>
+
+  <section id="result" hidden>
+    <div class="stats">
+      <div class="stat"><b id="sBefore">0</b><span>원본</span></div>
+      <div class="stat"><b id="sAfter">0</b><span>정리 후</span></div>
+      <div class="stat"><b id="sDiff">0</b><span>줄어든 수</span></div>
+    </div>
+
+    <div class="card">
+      <button id="save">정리된 파일 저장 / 공유</button>
+      <button id="dl" class="secondary">파일로 다운로드</button>
+      <p class="hint" style="margin:10px 0 0">저장 화면에서 <b>"파일에 저장"</b>을 고르세요. 원본은 바뀌지 않습니다.</p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>합쳐진 연락처 <span id="mCount"></span></summary>
+        <ul class="list" id="mList"></ul>
+      </details>
+      <details>
+        <summary>직접 확인이 필요한 항목 <span id="rCount"></span></summary>
+        <p class="hint">자동으로 합치지 않았습니다. 번호는 같지만 이름이 다르거나, 이름만 같은 경우입니다. 그대로 남아 있으니 필요하면 직접 정리하세요.</p>
+        <ul class="list" id="rList"></ul>
+      </details>
+    </div>
+  </section>
+
+  <p class="hint">번호가 같고 이름이 호환될 때만 합칩니다(예: "김민준", "김민준 부장", "민준 김"). 번호·이메일·메모는 모두 보존됩니다.</p>
+</main>
+
+<script src="cleaner.js"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var outFile = null;
+  var LIMIT = 100;
+
+  function fmt(n) { return n.toLocaleString("ko-KR"); }
+
+  function fillList(el, items, text) {
+    el.textContent = "";
+    items.slice(0, LIMIT).forEach(function (it) {
+      var li = document.createElement("li");
+      li.textContent = text(it);
+      el.appendChild(li);
+    });
+    if (items.length > LIMIT) {
+      var li = document.createElement("li");
+      li.textContent = "… 외 " + fmt(items.length - LIMIT) + "건";
+      el.appendChild(li);
+    }
+  }
+
+  $("file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    $("status").textContent = "읽는 중… (" + f.name + ")";
+    f.text().then(function (text) {
+      if (text.toUpperCase().indexOf("BEGIN:VCARD") < 0) {
+        $("status").textContent = "연락처 파일(.vcf)이 아닌 것 같습니다. 다시 선택해 주세요.";
+        $("result").hidden = true;
+        return;
+      }
+      var r;
+      try { r = ContactCleaner.clean(text); }
+      catch (err) { $("status").textContent = "처리 중 오류가 났습니다: " + err.message; return; }
+
+      $("status").textContent = f.name + " 처리 완료";
+      $("sBefore").textContent = fmt(r.before);
+      $("sAfter").textContent = fmt(r.after);
+      $("sDiff").textContent = fmt(r.before - r.after);
+      $("mCount").textContent = "(" + fmt(r.merged.length) + "그룹)";
+      $("rCount").textContent = "(" + fmt(r.review.length) + "건)";
+      fillList($("mList"), r.merged, function (m) { return m.name + " ← " + m.count + "건 (" + m.from.join(", ") + ")"; });
+      fillList($("rList"), r.review, function (x) { return x.reason + ": " + x.a + (x.b ? " / " + x.b : "") + " [" + x.value + "]"; });
+      outFile = new File([r.vcf], "cleaned.vcf", { type: "text/vcard" });
+      $("result").hidden = false;
+      $("result").scrollIntoView({ behavior: "smooth" });
+    }).catch(function (err) {
+      $("status").textContent = "파일을 읽지 못했습니다: " + err.message;
+    });
+  });
+
+  $("save").addEventListener("click", function () {
+    if (!outFile) return;
+    if (navigator.canShare && navigator.canShare({ files: [outFile] })) {
+      navigator.share({ files: [outFile], title: "정리된 연락처" }).catch(function () {});
+    } else {
+      download();
+    }
+  });
+  $("dl").addEventListener("click", function () { if (outFile) download(); });
+
+  function download() {
+    var url = URL.createObjectURL(outFile);
+    var a = document.createElement("a");
+    a.href = url; a.download = "cleaned.vcf";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+</script>
+</body>
+</html>
