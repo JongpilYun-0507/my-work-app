@@ -155,7 +155,7 @@
       $("mCount").textContent = "(" + fmt(r.merged.length) + "그룹)";
       $("rCount").textContent = "(" + fmt(r.review.length) + "건)";
       fillList($("mList"), r.merged, function (m) { return m.name + " ← " + m.count + "건 (" + m.from.join(", ") + ")"; });
-      fillList($("rList"), r.review, function (x) { return x.reason + ": " + x.a + (x.b ? " / " + x.b : "") + " [" + x.value + "]"; });
+      fillList($("rList"), r.review, function (x) { return x.reason + (x.value ? " [" + x.value + "]" : "") + ": " + x.names.join(" / "); });
       outFile = new File([r.vcf], "cleaned.vcf", { type: "text/vcard" });
       $("result").hidden = false;
       $("result").scrollIntoView({ behavior: "smooth" });

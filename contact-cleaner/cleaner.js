@@ -140,7 +140,7 @@
   }
 
   function normName(name) {
-    return name.replace(/[\s\-_.()·]/g, "").toLowerCase();
+    return name.replace(/[\s\-_.()·#]/g, "").toLowerCase();
   }
 
   function sortedChars(s) {
@@ -151,7 +151,17 @@
     var na = normName(a), nb = normName(b);
     if (!na || !nb) return true;
     // 같거나, 한쪽이 다른 쪽을 포함("김민준" / "김민준 부장"), 또는 순서만 다름("민준 김")
-    return na === nb || na.indexOf(nb) >= 0 || nb.indexOf(na) >= 0 || sortedChars(na) === sortedChars(nb);
+    if (na === nb || na.indexOf(nb) >= 0 || nb.indexOf(na) >= 0 || sortedChars(na) === sortedChars(nb)) return true;
+    // 순서가 다르고 직함이 붙은 경우("민준 김" / "김민준 부장"): 3글자 이상 이름의 글자가 다른 쪽에 모두 들어 있으면 호환
+    var s = na.length <= nb.length ? na : nb;
+    var l = na.length <= nb.length ? nb : na;
+    return s.length >= 3 && subMultiset(s, l);
+  }
+
+  function subMultiset(small, large) {
+    var cnt = {};
+    Array.from(large).forEach(function (c) { cnt[c] = (cnt[c] || 0) + 1; });
+    return Array.from(small).every(function (c) { return cnt[c]-- > 0; });
   }
 
   function cardKeys(card) {
@@ -183,8 +193,13 @@
   var SINGLE = { N: 1, FN: 1, BDAY: 1, PHOTO: 1 };
 
   function mergeCards(cards) {
+    // 대표 이름: '#'로 시작하지 않고 "이름 직함(회사)" 꼴인 것을 우선, 그 다음 긴 이름
+    function score(c) {
+      var nm = getName(c);
+      return (nm.charAt(0) === "#" ? -1000 : 0) + (/\)$/.test(nm) ? 100 : 0) + nm.length;
+    }
     var base = cards.slice().sort(function (a, b) {
-      var d = getName(b).length - getName(a).length;
+      var d = score(b) - score(a);
       return d !== 0 ? d : richness(b) - richness(a);
     })[0];
     var ordered = [base].concat(cards.filter(function (c) { return c !== base; }));
@@ -251,21 +266,40 @@
       }
     });
 
-    var review = [];
-    var seenPair = {};
-    pending.forEach(function (t) {
-      if (find(parent, t[0]) === find(parent, t[1])) return; // 다른 경로로 이미 같은 그룹
-      var pk = Math.min(t[0], t[1]) + "-" + Math.max(t[0], t[1]);
-      if (seenPair[pk]) return;
-      seenPair[pk] = 1;
-      review.push({ reason: "번호/이메일은 같지만 이름이 다름", value: t[2], a: names[t[0]] || "(이름 없음)", b: names[t[1]] || "(이름 없음)" });
-    });
-
+    // 그룹 id. 회사 이름만 있는 카드가 서로 다른 두 사람을 이어 붙이는 경우를 막기 위해,
+    // 3건 이상 그룹은 가장 긴 이름(기준)과 호환되지 않는 카드를 떼어 냅니다.
+    var gid = [];
+    for (var j = 0; j < n; j++) gid.push("g" + find(parent, j));
     var groups = {};
-    for (var j = 0; j < n; j++) {
-      var r = find(parent, j);
-      (groups[r] = groups[r] || []).push(j);
-    }
+    for (j = 0; j < n; j++) (groups[gid[j]] = groups[gid[j]] || []).push(j);
+    var review = [];
+    Object.keys(groups).forEach(function (g) {
+      var members = groups[g];
+      if (members.length < 3) return;
+      var baseIdx = members.slice().sort(function (a, b) { return normName(names[b]).length - normName(names[a]).length; })[0];
+      members.forEach(function (x) {
+        if (x !== baseIdx && !namesCompatible(names[x], names[baseIdx])) {
+          gid[x] = "d" + x;
+          review.push({ reason: "이름이 달라 병합에서 제외", value: "", names: [names[x] || "(이름 없음)", names[baseIdx] || "(이름 없음)"] });
+        }
+      });
+    });
+    groups = {};
+    for (j = 0; j < n; j++) (groups[gid[j]] = groups[gid[j]] || []).push(j);
+
+    // 번호/이메일 하나를 여러 사람이 공유하면 한 줄로 묶어서 보여줌 (예: 회사 대표번호)
+    var shared = {};
+    pending.forEach(function (t) {
+      if (gid[t[0]] === gid[t[1]]) return; // 다른 경로로 이미 같은 그룹
+      var s = shared[t[2]] = shared[t[2]] || {};
+      s[t[0]] = 1;
+      s[t[1]] = 1;
+    });
+    Object.keys(shared).forEach(function (val) {
+      var uniq = {};
+      Object.keys(shared[val]).forEach(function (x) { uniq[names[x] || "(이름 없음)"] = 1; });
+      review.push({ reason: "번호/이메일을 여러 이름이 공유", value: val, names: Object.keys(uniq) });
+    });
 
     var result = [];
     var merged = [];
@@ -287,7 +321,7 @@
     });
     Object.keys(byName).forEach(function (nm) {
       var g = byName[nm];
-      if (g.length > 1) review.push({ reason: "이름만 같고 번호/이메일이 겹치지 않음", value: g.length + "건", a: getName(g[0]), b: "" });
+      if (g.length > 1) review.push({ reason: "이름만 같고 번호/이메일이 겹치지 않음", value: g.length + "건", names: [getName(g[0])] });
     });
 
     return {
